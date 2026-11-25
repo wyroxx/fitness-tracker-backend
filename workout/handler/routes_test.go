@@ -14,7 +14,7 @@ func TestClientRoutes(t *testing.T) {
 	}
 	require.ElementsMatch(t, []string{
 		"GET /muscle-groups", "GET /muscle-groups/:id/workout-types",
-		"POST /trainings", "GET /trainings", "DELETE /trainings/:id",
+		"POST /trainings", "GET /trainings", "DELETE /trainings/:id", "PUT /trainings/:id",
 	}, routes)
 	for _, path := range []string{"/muscle-groups", "/muscle-groups/1/workout-types", "/trainings"} {
 		w := httptest.NewRecorder()

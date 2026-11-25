@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/VibeTeam/fitness-tracker-backend/workout/models"
 	"github.com/VibeTeam/fitness-tracker-backend/workout/repository"
@@ -20,7 +21,12 @@ func NewTrainingRepository(db *gorm.DB) repository.TrainingRepository {
 }
 
 func (r *gormTrainingRepository) Create(ctx context.Context, training *models.Training) error {
-	return r.db.WithContext(ctx).Create(training).Error
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := bumpRevision(tx, training.UserID); err != nil {
+			return err
+		}
+		return tx.Create(training).Error
+	})
 }
 
 func (r *gormTrainingRepository) GetByID(ctx context.Context, id uint) (*models.Training, error) {
@@ -33,11 +39,49 @@ func (r *gormTrainingRepository) GetByID(ctx context.Context, id uint) (*models.
 }
 
 func (r *gormTrainingRepository) Update(ctx context.Context, training *models.Training) error {
-	return r.db.WithContext(ctx).Save(training).Error
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := bumpRevision(tx, training.UserID); err != nil {
+			return err
+		}
+		result := tx.Model(&models.Training{}).Where("id = ? AND user_id = ?", training.ID, training.UserID).Updates(map[string]any{"title": training.Title, "started_at": training.StartedAt})
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return gorm.ErrRecordNotFound
+		}
+		if err := deleteSessions(tx, training.ID); err != nil {
+			return err
+		}
+		for i := range training.Sessions {
+			training.Sessions[i].ID = 0
+			training.Sessions[i].TrainingID = training.ID
+			for j := range training.Sessions[i].Sets {
+				training.Sessions[i].Sets[j].ID = 0
+				training.Sessions[i].Sets[j].WorkoutSessionID = 0
+			}
+		}
+		if len(training.Sessions) == 0 {
+			return nil
+		}
+		return tx.Create(&training.Sessions).Error
+	})
 }
 
 func (r *gormTrainingRepository) Delete(ctx context.Context, id uint) error {
-	return r.db.WithContext(ctx).Delete(&models.Training{}, id).Error
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var training models.Training
+		if err := tx.First(&training, id).Error; err != nil {
+			return err
+		}
+		if err := bumpRevision(tx, training.UserID); err != nil {
+			return err
+		}
+		if err := deleteSessions(tx, id); err != nil {
+			return err
+		}
+		return tx.Delete(&training).Error
+	})
 }
 
 func (r *gormTrainingRepository) ListByUser(ctx context.Context, userID uint, limit int, cursor *time.Time) ([]*models.Training, error) {
@@ -87,4 +131,19 @@ func (r *gormTrainingRepository) ListByUserBetween(ctx context.Context, userID u
 	err := r.withGraph(ctx).Where("user_id = ? AND started_at >= ? AND started_at < ?", userID, from, to).
 		Order("started_at ASC").Order("id ASC").Find(&trainings).Error
 	return trainings, err
+}
+
+func deleteSessions(tx *gorm.DB, id uint) error {
+	sessions := tx.Model(&models.WorkoutSession{}).Select("id").Where("training_id = ?", id)
+	if err := tx.Where("workout_session_id IN (?)", sessions).Delete(&models.WorkoutSet{}).Error; err != nil {
+		return err
+	}
+	return tx.Where("training_id = ?", id).Delete(&models.WorkoutSession{}).Error
+}
+func bumpRevision(tx *gorm.DB, uid uint) error {
+	revision := models.ProfileRevision{UserID: uid, Revision: 1}
+	if err := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "user_id"}}, DoUpdates: clause.Assignments(map[string]any{"revision": gorm.Expr("profile_revisions.revision + 1")})}).Create(&revision).Error; err != nil {
+		return err
+	}
+	return tx.Model(&models.CoachJob{}).Where("user_id = ? AND kind = ?", uid, "insight").Update("is_stale", true).Error
 }

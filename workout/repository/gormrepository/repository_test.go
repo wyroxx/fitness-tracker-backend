@@ -20,7 +20,7 @@ func newTestDB(t *testing.T) *gorm.DB {
 		t.Fatalf("opening DB: %v", err)
 	}
 
-	if err := db.AutoMigrate(&models.MuscleGroup{}, &models.WorkoutType{}, &models.Training{}, &models.WorkoutSession{}, &models.WorkoutSet{}); err != nil {
+	if err := db.AutoMigrate(&models.MuscleGroup{}, &models.WorkoutType{}, &models.Training{}, &models.WorkoutSession{}, &models.WorkoutSet{}, &models.ProfileRevision{}, &models.CoachJob{}); err != nil {
 		t.Fatalf("migrating schema: %v", err)
 	}
 
@@ -158,7 +158,7 @@ func TestWorkoutSessionWithSets(t *testing.T) {
 	}
 
 	reps := 12
-	weight := 80
+	weight := 80.0
 	set := &models.WorkoutSet{
 		WorkoutSessionID: session.ID,
 		SetNumber:        1,
@@ -197,7 +197,7 @@ func TestTrainingNestedCreate(t *testing.T) {
 	}
 
 	reps := 10
-	weight := 50
+	weight := 50.0
 	training := &models.Training{
 		UserID:    7,
 		Title:     "Chest & Triceps",

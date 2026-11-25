@@ -1,0 +1,394 @@
+{
+  "overview_empty": {
+    "as_of": "2026-11-23T17:00:00Z",
+    "timezone": "Europe/Moscow",
+    "data_revision": "184",
+    "period": {
+      "start_date": "2026-11-17",
+      "end_date": "2026-11-23"
+    },
+    "summary": {
+      "workouts_count": 0,
+      "sets_count": 0,
+      "volume_kg": 0,
+      "volume_sets_count": 0
+    },
+    "muscle_distribution": {
+      "total_sets": 0,
+      "unmapped_sets": 0,
+      "items": [
+        {
+          "muscle_group_id": 1,
+          "name": "Chest",
+          "sets_count": 0,
+          "share_percent": 0,
+          "relative_load": 0
+        }
+      ]
+    },
+    "strength_exercises": [],
+    "default_strength_exercise_id": null
+  },
+  "progress_no_data": {
+    "as_of": "2026-11-23T17:00:00Z",
+    "timezone": "Europe/Moscow",
+    "data_revision": "184",
+    "exercise": {
+      "id": 12,
+      "name": "Bench Press"
+    },
+    "metric": "estimated_1rm",
+    "unit": "kg",
+    "formula_version": "epley_v1",
+    "status": "no_data",
+    "points": [
+      {
+        "week_start": "2026-10-19",
+        "week_end": "2026-10-25",
+        "is_partial": false,
+        "estimated_1rm_kg": null,
+        "source_workout_id": null,
+        "source_set_id": null,
+        "performed_at": null
+      },
+      {
+        "week_start": "2026-10-26",
+        "week_end": "2026-11-01",
+        "is_partial": false,
+        "estimated_1rm_kg": null,
+        "source_workout_id": null,
+        "source_set_id": null,
+        "performed_at": null
+      },
+      {
+        "week_start": "2026-11-02",
+        "week_end": "2026-11-08",
+        "is_partial": false,
+        "estimated_1rm_kg": null,
+        "source_workout_id": null,
+        "source_set_id": null,
+        "performed_at": null
+      },
+      {
+        "week_start": "2026-11-09",
+        "week_end": "2026-11-15",
+        "is_partial": false,
+        "estimated_1rm_kg": null,
+        "source_workout_id": null,
+        "source_set_id": null,
+        "performed_at": null
+      },
+      {
+        "week_start": "2026-11-16",
+        "week_end": "2026-11-22",
+        "is_partial": false,
+        "estimated_1rm_kg": null,
+        "source_workout_id": null,
+        "source_set_id": null,
+        "performed_at": null
+      },
+      {
+        "week_start": "2026-11-23",
+        "week_end": "2026-11-29",
+        "is_partial": true,
+        "estimated_1rm_kg": null,
+        "source_workout_id": null,
+        "source_set_id": null,
+        "performed_at": null
+      }
+    ],
+    "change": null
+  },
+  "progress_unsupported": {
+    "as_of": "2026-11-23T17:00:00Z",
+    "timezone": "Europe/Moscow",
+    "data_revision": "184",
+    "exercise": {
+      "id": 12,
+      "name": "Bench Press"
+    },
+    "metric": "estimated_1rm",
+    "unit": "kg",
+    "formula_version": "epley_v1",
+    "status": "unsupported",
+    "points": [
+      {
+        "week_start": "2026-10-19",
+        "week_end": "2026-10-25",
+        "is_partial": false,
+        "estimated_1rm_kg": null,
+        "source_workout_id": null,
+        "source_set_id": null,
+        "performed_at": null
+      },
+      {
+        "week_start": "2026-10-26",
+        "week_end": "2026-11-01",
+        "is_partial": false,
+        "estimated_1rm_kg": null,
+        "source_workout_id": null,
+        "source_set_id": null,
+        "performed_at": null
+      },
+      {
+        "week_start": "2026-11-02",
+        "week_end": "2026-11-08",
+        "is_partial": false,
+        "estimated_1rm_kg": null,
+        "source_workout_id": null,
+        "source_set_id": null,
+        "performed_at": null
+      },
+      {
+        "week_start": "2026-11-09",
+        "week_end": "2026-11-15",
+        "is_partial": false,
+        "estimated_1rm_kg": null,
+        "source_workout_id": null,
+        "source_set_id": null,
+        "performed_at": null
+      },
+      {
+        "week_start": "2026-11-16",
+        "week_end": "2026-11-22",
+        "is_partial": false,
+        "estimated_1rm_kg": null,
+        "source_workout_id": null,
+        "source_set_id": null,
+        "performed_at": null
+      },
+      {
+        "week_start": "2026-11-23",
+        "week_end": "2026-11-29",
+        "is_partial": true,
+        "estimated_1rm_kg": null,
+        "source_workout_id": null,
+        "source_set_id": null,
+        "performed_at": null
+      }
+    ],
+    "change": null
+  },
+  "progress_insufficient_data": {
+    "as_of": "2026-11-23T17:00:00Z",
+    "timezone": "Europe/Moscow",
+    "data_revision": "184",
+    "exercise": {
+      "id": 12,
+      "name": "Bench Press"
+    },
+    "metric": "estimated_1rm",
+    "unit": "kg",
+    "formula_version": "epley_v1",
+    "status": "insufficient_data",
+    "points": [
+      {
+        "week_start": "2026-10-19",
+        "week_end": "2026-10-25",
+        "is_partial": false,
+        "estimated_1rm_kg": 80,
+        "source_workout_id": "123",
+        "source_set_id": "456",
+        "performed_at": "2026-10-21T15:00:00Z"
+      },
+      {
+        "week_start": "2026-10-26",
+        "week_end": "2026-11-01",
+        "is_partial": false,
+        "estimated_1rm_kg": null,
+        "source_workout_id": null,
+        "source_set_id": null,
+        "performed_at": null
+      },
+      {
+        "week_start": "2026-11-02",
+        "week_end": "2026-11-08",
+        "is_partial": false,
+        "estimated_1rm_kg": null,
+        "source_workout_id": null,
+        "source_set_id": null,
+        "performed_at": null
+      },
+      {
+        "week_start": "2026-11-09",
+        "week_end": "2026-11-15",
+        "is_partial": false,
+        "estimated_1rm_kg": null,
+        "source_workout_id": null,
+        "source_set_id": null,
+        "performed_at": null
+      },
+      {
+        "week_start": "2026-11-16",
+        "week_end": "2026-11-22",
+        "is_partial": false,
+        "estimated_1rm_kg": null,
+        "source_workout_id": null,
+        "source_set_id": null,
+        "performed_at": null
+      },
+      {
+        "week_start": "2026-11-23",
+        "week_end": "2026-11-29",
+        "is_partial": true,
+        "estimated_1rm_kg": null,
+        "source_workout_id": null,
+        "source_set_id": null,
+        "performed_at": null
+      }
+    ],
+    "change": null
+  },
+  "progress_ready": {
+    "as_of": "2026-11-23T17:00:00Z",
+    "timezone": "Europe/Moscow",
+    "data_revision": "184",
+    "exercise": {
+      "id": 12,
+      "name": "Bench Press"
+    },
+    "metric": "estimated_1rm",
+    "unit": "kg",
+    "formula_version": "epley_v1",
+    "status": "ready",
+    "points": [
+      {
+        "week_start": "2026-10-19",
+        "week_end": "2026-10-25",
+        "is_partial": false,
+        "estimated_1rm_kg": 80,
+        "source_workout_id": "123",
+        "source_set_id": "456",
+        "performed_at": "2026-10-21T15:00:00Z"
+      },
+      {
+        "week_start": "2026-10-26",
+        "week_end": "2026-11-01",
+        "is_partial": false,
+        "estimated_1rm_kg": null,
+        "source_workout_id": null,
+        "source_set_id": null,
+        "performed_at": null
+      },
+      {
+        "week_start": "2026-11-02",
+        "week_end": "2026-11-08",
+        "is_partial": false,
+        "estimated_1rm_kg": null,
+        "source_workout_id": null,
+        "source_set_id": null,
+        "performed_at": null
+      },
+      {
+        "week_start": "2026-11-09",
+        "week_end": "2026-11-15",
+        "is_partial": false,
+        "estimated_1rm_kg": null,
+        "source_workout_id": null,
+        "source_set_id": null,
+        "performed_at": null
+      },
+      {
+        "week_start": "2026-11-16",
+        "week_end": "2026-11-22",
+        "is_partial": false,
+        "estimated_1rm_kg": null,
+        "source_workout_id": null,
+        "source_set_id": null,
+        "performed_at": null
+      },
+      {
+        "week_start": "2026-11-23",
+        "week_end": "2026-11-29",
+        "is_partial": true,
+        "estimated_1rm_kg": 90,
+        "source_workout_id": "124",
+        "source_set_id": "457",
+        "performed_at": "2026-11-23T15:00:00Z"
+      }
+    ],
+    "change": {
+      "percent": 12.5,
+      "from_week_start": "2026-10-19",
+      "to_week_start": "2026-11-23"
+    }
+  },
+  "insight_pending": {
+    "status": "pending",
+    "insight_id": null,
+    "generated_at": null,
+    "data_revision": "184",
+    "is_stale": false,
+    "text": null,
+    "evidence": [],
+    "retry_after_seconds": 2
+  },
+  "insight_ready": {
+    "status": "ready",
+    "insight_id": "insight-123",
+    "generated_at": "2026-11-23T17:00:00Z",
+    "data_revision": "184",
+    "is_stale": false,
+    "text": "Your recent training includes 4 direct sets for Chest. Keep recording your working sets.",
+    "evidence": [
+      {
+        "metric": "direct_sets",
+        "muscle_group_id": 1,
+        "value": 4,
+        "period_start": "2026-11-17",
+        "period_end": "2026-11-23"
+      }
+    ],
+    "retry_after_seconds": null
+  },
+  "insight_insufficient_data": {
+    "status": "insufficient_data",
+    "insight_id": null,
+    "generated_at": null,
+    "data_revision": "184",
+    "is_stale": false,
+    "text": null,
+    "evidence": [],
+    "retry_after_seconds": null
+  },
+  "insight_unavailable": {
+    "status": "unavailable",
+    "insight_id": null,
+    "generated_at": null,
+    "data_revision": "184",
+    "is_stale": false,
+    "text": null,
+    "evidence": [],
+    "retry_after_seconds": 60,
+    "error": {
+      "code": "AI_PROVIDER_UNAVAILABLE",
+      "message": "AI coach is temporarily unavailable",
+      "retryable": true
+    }
+  },
+  "invalid_timezone": {
+    "error": {
+      "code": "INVALID_TIMEZONE",
+      "message": "Unknown timezone",
+      "request_id": "req-123",
+      "retryable": false
+    }
+  },
+  "coach_question": {
+    "question": "How can I improve my bench press?",
+    "timezone": "Europe/Moscow",
+    "locale": "en"
+  },
+  "coach_answer": {
+    "answer": "Keep recording your working sets.",
+    "data_revision": "184"
+  },
+  "coach_timeout": {
+    "error": {
+      "code": "AI_TIMEOUT",
+      "message": "AI coach response timed out",
+      "request_id": "req-123",
+      "retryable": true
+    }
+  }
+}

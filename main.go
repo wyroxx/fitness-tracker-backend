@@ -2,7 +2,7 @@
 //
 // @title           Fitness Tracker API
 // @version         3.0
-// @description     API matching the current FitnessTracker Swift app. GET /trainings returns [Workout]; POST accepts CreateWorkoutRequest with sessions: [Workout]. Weight and reps are optional integers.
+// @description     API matching the current FitnessTracker Swift app. GET /trainings returns [Workout]; POST accepts CreateWorkoutRequest with sessions: [Workout]. Weight is optional fractional kilograms; reps are optional integers.
 //
 // @securityDefinitions.apikey BearerAuth
 // @in header
@@ -11,10 +11,15 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
+	"os/signal"
+	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/gin-contrib/cors"
@@ -35,6 +40,7 @@ import (
 
 	"github.com/VibeTeam/fitness-tracker-backend/llm/suggester"
 	workouthandler "github.com/VibeTeam/fitness-tracker-backend/workout/handler"
+	"github.com/VibeTeam/fitness-tracker-backend/workout/profile"
 	workoutrepo "github.com/VibeTeam/fitness-tracker-backend/workout/repository/gormrepository"
 )
 
@@ -98,7 +104,27 @@ func main() {
 	if llmAPIKey != "" {
 		coach = llmClient
 	}
-	profileHandler := workouthandler.NewProfileHandler(trainingRepo, coach)
+	coachConfig := profile.DefaultConfig()
+	if raw := os.Getenv("COACH_REQUESTS_PER_WINDOW"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 1 {
+			log.Fatal("COACH_REQUESTS_PER_WINDOW must be positive")
+		}
+		coachConfig.RequestsPerWindow = n
+	}
+	if raw := os.Getenv("COACH_RATE_WINDOW"); raw != "" {
+		d, err := time.ParseDuration(raw)
+		if err != nil || d < time.Second {
+			log.Fatal("COACH_RATE_WINDOW must be at least 1s")
+		}
+		coachConfig.Window = d
+	}
+	profileService := profile.New(database, coach, coachConfig)
+	workerContext, stopWorker := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stopWorker()
+	workerDone := make(chan struct{})
+	go func() { defer close(workerDone); profileService.Run(workerContext) }()
+	profileHandler := workouthandler.NewProfileHandler(profileService)
 
 	router := gin.Default()
 
@@ -137,8 +163,13 @@ func main() {
 	log.Printf("Starting server at %s", listenAddr)
 	log.Printf("Swagger is available at http://localhost%s/swagger/doc.json "+
 		"or http://localhost%s/swagger/index.html", listenAddr, listenAddr)
-	if err := router.Run(listenAddr); err != nil {
-		log.Fatalf("server error: %v", err)
+	server := &http.Server{Addr: listenAddr, Handler: router, ReadHeaderTimeout: 10 * time.Second}
+	// The main goroutine waits for active HTTP requests, including synchronous AI.
+	err = runHTTPServer(workerContext, server, coachConfig.GenerationTimeout+5*time.Second)
+	stopWorker()
+	<-workerDone
+	if err != nil {
+		log.Fatalf("server stopped: %v", err)
 	}
 }
 

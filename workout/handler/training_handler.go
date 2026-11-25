@@ -30,6 +30,7 @@ func (h *TrainingHandler) RegisterRoutes(r *gin.Engine, auth gin.HandlerFunc) {
 		g.POST("", h.create)
 		g.GET("", h.list)
 		g.DELETE("/:id", h.delete)
+		g.PUT("/:id", h.update)
 	}
 }
 
@@ -65,7 +66,21 @@ type workoutExerciseRequest struct {
 // @Failure      401      {object}  errorResponse
 // @Failure      500      {object}  errorResponse
 // @Router       /trainings [post]
-func (h *TrainingHandler) create(c *gin.Context) {
+func (h *TrainingHandler) create(c *gin.Context) { h.save(c, false) }
+
+// @Summary Replace an owned training
+// @Tags trainings
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param id path int true "Training ID"
+// @Param payload body trainingRequest true "Replacement training"
+// @Success 200 {object} workoutResponse
+// @Failure 404 {object} errorResponse
+// @Router /trainings/{id} [put]
+func (h *TrainingHandler) update(c *gin.Context) { h.save(c, true) }
+
+func (h *TrainingHandler) save(c *gin.Context, updating bool) {
 	var req trainingRequest
 	if err := bindWorkoutJSON(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -85,6 +100,19 @@ func (h *TrainingHandler) create(c *gin.Context) {
 		UserID: uid, Title: req.Title, StartedAt: req.StartedAt,
 		Sessions: make([]models.WorkoutSession, len(workout.Exercises)),
 	}
+	if updating {
+		id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+		if err != nil || id == 0 {
+			c.JSON(400, errorResponse{"invalid id"})
+			return
+		}
+		old, err := h.repo.GetByID(c.Request.Context(), uint(id))
+		if err != nil || old.UserID != uid {
+			c.JSON(404, errorResponse{"not found"})
+			return
+		}
+		training.ID, training.CreatedAt = old.ID, old.CreatedAt
+	}
 	for i, exercise := range workout.Exercises {
 		if _, err := h.exerciseRepo.GetByID(c.Request.Context(), exercise.ID); err != nil {
 			status := http.StatusInternalServerError
@@ -100,8 +128,14 @@ func (h *TrainingHandler) create(c *gin.Context) {
 		}
 	}
 
-	if err := h.repo.Create(c.Request.Context(), training); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+	var saveErr error
+	if updating {
+		saveErr = h.repo.Update(c.Request.Context(), training)
+	} else {
+		saveErr = h.repo.Create(c.Request.Context(), training)
+	}
+	if saveErr != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not save training"})
 		return
 	}
 	loaded, err := h.repo.GetByID(c.Request.Context(), training.ID)
@@ -109,7 +143,11 @@ func (h *TrainingHandler) create(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusCreated, workoutFromTraining(loaded))
+	status := http.StatusCreated
+	if updating {
+		status = http.StatusOK
+	}
+	c.JSON(status, workoutFromTraining(loaded))
 }
 
 // List trainings

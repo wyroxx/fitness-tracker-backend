@@ -1,23 +1,31 @@
 definitions:
-  fitness-tracker-backend_user_handler.errorResponse:
+  github_com_VibeTeam_fitness-tracker-backend_user_handler.errorResponse:
     properties:
       error:
         type: string
     type: object
-  fitness-tracker-backend_workout_handler.errorResponse:
+  github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse:
     properties:
       error:
         type: string
     type: object
   handler.coachRequest:
     properties:
+      locale:
+        example: ru
+        type: string
       question:
         maxLength: 2000
+        type: string
+      timezone:
+        example: Europe/Moscow
         type: string
     type: object
   handler.coachResponse:
     properties:
       answer:
+        type: string
+      data_revision:
         type: string
     type: object
   handler.createUserRequest:
@@ -52,34 +60,6 @@ definitions:
     - email
     - password
     type: object
-  handler.muscleBalance:
-    properties:
-      muscle_group_id:
-        type: integer
-      name:
-        type: string
-      sets:
-        type: integer
-      share_percent:
-        type: number
-    type: object
-  handler.overviewResponse:
-    properties:
-      from:
-        type: string
-      muscle_balance:
-        items:
-          $ref: '#/definitions/handler.muscleBalance'
-        type: array
-      sets:
-        type: integer
-      to:
-        type: string
-      volume_kg:
-        type: number
-      workouts:
-        type: integer
-    type: object
   handler.profileStatsResponse:
     properties:
       ai_insight:
@@ -91,41 +71,6 @@ definitions:
       total_workouts:
         type: integer
       trainings_this_week:
-        type: integer
-    type: object
-  handler.progressExercise:
-    properties:
-      id:
-        type: integer
-      name:
-        type: string
-    type: object
-  handler.progressPoint:
-    properties:
-      date:
-        type: string
-      estimated_1rm_kg:
-        type: number
-      training_id:
-        type: integer
-    type: object
-  handler.progressResponse:
-    properties:
-      change_percent:
-        type: number
-      exercises:
-        items:
-          $ref: '#/definitions/handler.progressExercise'
-        type: array
-      from:
-        type: string
-      points:
-        items:
-          $ref: '#/definitions/handler.progressPoint'
-        type: array
-      to:
-        type: string
-      workout_type_id:
         type: integer
     type: object
   handler.refreshRequest:
@@ -218,8 +163,13 @@ definitions:
     type: object
   handler.workoutSetRequest:
     properties:
+      is_completed:
+        type: boolean
+      is_warmup:
+        type: boolean
       reps:
         example: 10
+        maximum: 100
         minimum: 0
         type: integer
       set_number:
@@ -229,17 +179,38 @@ definitions:
       weight:
         description: External load in kilograms; omit for bodyweight exercises.
         example: 50
+        maximum: 500
         minimum: 0
-        type: integer
+        type: number
     type: object
   handler.workoutSetResponse:
     properties:
+      is_completed:
+        type: boolean
+      is_warmup:
+        type: boolean
       reps:
         type: integer
       set_number:
         type: integer
       weight:
-        type: integer
+        type: number
+    type: object
+  middleware.APIErrorDetail:
+    properties:
+      code:
+        type: string
+      message:
+        type: string
+      request_id:
+        type: string
+      retryable:
+        type: boolean
+    type: object
+  middleware.ErrorEnvelope:
+    properties:
+      error:
+        $ref: '#/definitions/middleware.APIErrorDetail'
     type: object
   models.MuscleGroup:
     properties:
@@ -261,11 +232,207 @@ definitions:
       passwordHash:
         type: string
     type: object
+  profile.Change:
+    properties:
+      from_week_start:
+        type: string
+      percent:
+        type: number
+      to_week_start:
+        type: string
+    type: object
+  profile.Distribution:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/profile.MuscleItem'
+        type: array
+      total_sets:
+        type: integer
+      unmapped_sets:
+        type: integer
+    type: object
+  profile.Error:
+    properties:
+      code:
+        type: string
+      message:
+        type: string
+      retryable:
+        type: boolean
+    type: object
+  profile.Evidence:
+    properties:
+      metric:
+        type: string
+      muscle_group_id:
+        type: integer
+      period_end:
+        type: string
+      period_start:
+        type: string
+      value:
+        type: integer
+    type: object
+  profile.Exercise:
+    properties:
+      id:
+        type: integer
+      name:
+        type: string
+    type: object
+  profile.Insight:
+    properties:
+      data_revision:
+        type: string
+      error:
+        $ref: '#/definitions/profile.Error'
+      evidence:
+        items:
+          $ref: '#/definitions/profile.Evidence'
+        type: array
+      generated_at:
+        type: string
+        x-nullable: true
+      insight_id:
+        type: string
+        x-nullable: true
+      is_stale:
+        type: boolean
+      retry_after_seconds:
+        type: integer
+        x-nullable: true
+      status:
+        enum:
+        - pending
+        - ready
+        - insufficient_data
+        - unavailable
+        type: string
+      text:
+        type: string
+        x-nullable: true
+    type: object
+  profile.MuscleItem:
+    properties:
+      muscle_group_id:
+        type: integer
+      name:
+        type: string
+      relative_load:
+        type: number
+      sets_count:
+        type: integer
+      share_percent:
+        type: number
+    type: object
+  profile.Overview:
+    properties:
+      as_of:
+        type: string
+      data_revision:
+        type: string
+      default_strength_exercise_id:
+        type: integer
+        x-nullable: true
+      muscle_distribution:
+        $ref: '#/definitions/profile.Distribution'
+      period:
+        $ref: '#/definitions/profile.Period'
+      strength_exercises:
+        items:
+          $ref: '#/definitions/profile.StrengthExercise'
+        type: array
+      summary:
+        $ref: '#/definitions/profile.Summary'
+      timezone:
+        type: string
+    type: object
+  profile.Period:
+    properties:
+      end_date:
+        type: string
+      start_date:
+        type: string
+    type: object
+  profile.Point:
+    properties:
+      estimated_1rm_kg:
+        type: number
+        x-nullable: true
+      is_partial:
+        type: boolean
+      performed_at:
+        type: string
+        x-nullable: true
+      source_set_id:
+        type: string
+        x-nullable: true
+      source_workout_id:
+        type: string
+        x-nullable: true
+      week_end:
+        type: string
+      week_start:
+        type: string
+    type: object
+  profile.Progress:
+    properties:
+      as_of:
+        type: string
+      change:
+        allOf:
+        - $ref: '#/definitions/profile.Change'
+        x-nullable: true
+      data_revision:
+        type: string
+      exercise:
+        $ref: '#/definitions/profile.Exercise'
+      formula_version:
+        type: string
+      metric:
+        type: string
+      points:
+        items:
+          $ref: '#/definitions/profile.Point'
+        type: array
+      status:
+        enum:
+        - ready
+        - insufficient_data
+        - no_data
+        - unsupported
+        type: string
+      timezone:
+        type: string
+      unit:
+        type: string
+    type: object
+  profile.StrengthExercise:
+    properties:
+      exercise_id:
+        type: integer
+      last_performed_at:
+        type: string
+      name:
+        type: string
+    type: object
+  profile.Summary:
+    properties:
+      sets_count:
+        type: integer
+      volume_kg:
+        type: number
+      volume_sets_count:
+        type: integer
+      workouts_count:
+        type: integer
+    type: object
 info:
   contact: {}
   description: 'API matching the current FitnessTracker Swift app. GET /trainings
     returns [Workout]; POST accepts CreateWorkoutRequest with sessions: [Workout].
-    Weight and reps are optional integers.'
+    Weight is optional fractional kilograms; reps are optional integers.'
   title: Fitness Tracker API
   version: "3.0"
 paths:
@@ -291,11 +458,11 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_user_handler.errorResponse'
+            $ref: '#/definitions/github_com_VibeTeam_fitness-tracker-backend_user_handler.errorResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_user_handler.errorResponse'
+            $ref: '#/definitions/github_com_VibeTeam_fitness-tracker-backend_user_handler.errorResponse'
       summary: User login
       tags:
       - auth
@@ -333,11 +500,11 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_user_handler.errorResponse'
+            $ref: '#/definitions/github_com_VibeTeam_fitness-tracker-backend_user_handler.errorResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_user_handler.errorResponse'
+            $ref: '#/definitions/github_com_VibeTeam_fitness-tracker-backend_user_handler.errorResponse'
       summary: Refresh JWT tokens
       tags:
       - auth
@@ -385,25 +552,77 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_workout_handler.errorResponse'
+            $ref: '#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_workout_handler.errorResponse'
+            $ref: '#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse'
       security:
       - BearerAuth: []
       summary: List workout types by muscle group
       tags:
       - workout-types
+  /profile/coach/insight:
+    get:
+      description: Returns ready, pending (poll after retry_after_seconds), insufficient_data
+        or unavailable. Cache depends on user, revision, local date, timezone, locale
+        and algorithm version.
+      parameters:
+      - description: IANA timezone
+        in: query
+        name: timezone
+        required: true
+        type: string
+      - description: Language tag
+        example: en
+        in: query
+        name: locale
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/profile.Insight'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorEnvelope'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/middleware.ErrorEnvelope'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/middleware.ErrorEnvelope'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.ErrorEnvelope'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/middleware.ErrorEnvelope'
+      security:
+      - BearerAuth: []
+      summary: Asynchronous AI coach insight
+      tags:
+      - profile
   /profile/coach/messages:
     post:
       consumes:
       - application/json
-      description: Each request is independent. Send {} for an overview or a question
-        up to 2000 characters. Context contains only the authenticated user's seven-day
-        summary. No messages are stored.
+      description: Returns the answer synchronously using the current user's six-week
+        statistics. Each question is independent; prompts and answers are not stored.
+        Trimmed questions must contain 1–2000 characters. For older clients, omitted
+        question requests an overview, omitted timezone defaults to UTC and omitted
+        locale to en. Requests, including retries, consume the generation quota. Provider
+        failures/timeouts return a retryable 503.
       parameters:
-      - description: Optional question
+      - description: Question, timezone and locale
         in: body
         name: payload
         required: true
@@ -416,58 +635,69 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/handler.coachResponse'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/fitness-tracker-backend_workout_handler.errorResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_workout_handler.errorResponse'
-        "413":
-          description: Request Entity Too Large
+            $ref: '#/definitions/middleware.ErrorEnvelope'
+        "422":
+          description: Unprocessable Entity
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_workout_handler.errorResponse'
+            $ref: '#/definitions/middleware.ErrorEnvelope'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/middleware.ErrorEnvelope'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_workout_handler.errorResponse'
-        "502":
-          description: Bad Gateway
-          schema:
-            $ref: '#/definitions/fitness-tracker-backend_workout_handler.errorResponse'
+            $ref: '#/definitions/middleware.ErrorEnvelope'
         "503":
           description: Service Unavailable
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_workout_handler.errorResponse'
+            $ref: '#/definitions/middleware.ErrorEnvelope'
       security:
       - BearerAuth: []
-      summary: Ask the AI coach without a conversation
+      summary: Ask the AI coach without storing a conversation
       tags:
       - profile
   /profile/overview:
     get:
-      description: UTC rolling interval [from,to). Sets require positive reps; volume
-        is sum(weight*reps) in kg. Muscle balance is each primary group's share of
-        counted sets, not a target score.
+      description: Today plus six preceding local calendar days, through as_of. Includes
+        all catalog muscle groups and eligible strength exercises from six calendar
+        weeks.
+      parameters:
+      - description: IANA timezone
+        example: Europe/Moscow
+        in: query
+        name: timezone
+        required: true
+        type: string
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/handler.overviewResponse'
+            $ref: '#/definitions/profile.Overview'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_workout_handler.errorResponse'
+            $ref: '#/definitions/middleware.ErrorEnvelope'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/middleware.ErrorEnvelope'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_workout_handler.errorResponse'
+            $ref: '#/definitions/middleware.ErrorEnvelope'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/middleware.ErrorEnvelope'
       security:
       - BearerAuth: []
-      summary: Profile overview for the last seven days
+      summary: Profile overview in the user's timezone
       tags:
       - profile
   /profile/stats:
@@ -482,11 +712,11 @@ paths:
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_workout_handler.errorResponse'
+            $ref: '#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_workout_handler.errorResponse'
+            $ref: '#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse'
       security:
       - BearerAuth: []
       summary: Get current user's workout stats
@@ -494,46 +724,50 @@ paths:
       - profile
   /profile/strength-progress:
     get:
-      description: Dates are UTC YYYY-MM-DD, inclusive calendar dates; default last
-        90 days, maximum 366 days. Epley for 2-10 reps; 1 rep uses actual weight.
-        Best set per training. Change compares first and last points; null with fewer
-        than two points. Exercises lists those with eligible sets in this period.
-        Without an ID, selects the lowest available ID.
+      description: Six Monday-based points; missing values are null. Epley for 2–10
+        reps; actual weight for one rep. Explicit exercise eligibility required. Ties
+        prefer later training then lower set ID. Change uses unrounded weekly maxima.
       parameters:
-      - description: Exercise ID
+      - description: IANA timezone
         in: query
-        name: workout_type_id
+        name: timezone
+        required: true
+        type: string
+      - description: Catalog exercise ID
+        in: query
+        name: exercise_id
+        required: true
         type: integer
-      - description: First date (YYYY-MM-DD)
-        in: query
-        name: from
-        type: string
-      - description: Last date (YYYY-MM-DD)
-        in: query
-        name: to
-        type: string
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/handler.progressResponse'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/fitness-tracker-backend_workout_handler.errorResponse'
+            $ref: '#/definitions/profile.Progress'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_workout_handler.errorResponse'
+            $ref: '#/definitions/middleware.ErrorEnvelope'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorEnvelope'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/middleware.ErrorEnvelope'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_workout_handler.errorResponse'
+            $ref: '#/definitions/middleware.ErrorEnvelope'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/middleware.ErrorEnvelope'
       security:
       - BearerAuth: []
-      summary: Estimated strength progress
+      summary: Six calendar weeks of estimated 1RM
       tags:
       - profile
   /suggest-workout:
@@ -548,7 +782,7 @@ paths:
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_workout_handler.errorResponse'
+            $ref: '#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse'
       security:
       - BearerAuth: []
       summary: Suggest next workout
@@ -570,15 +804,15 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_workout_handler.errorResponse'
+            $ref: '#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_workout_handler.errorResponse'
+            $ref: '#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_workout_handler.errorResponse'
+            $ref: '#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse'
       security:
       - BearerAuth: []
       summary: List trainings for current user
@@ -606,15 +840,15 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_workout_handler.errorResponse'
+            $ref: '#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_workout_handler.errorResponse'
+            $ref: '#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_workout_handler.errorResponse'
+            $ref: '#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse'
       security:
       - BearerAuth: []
       summary: Create training from the Swift CreateWorkoutRequest
@@ -636,18 +870,49 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_workout_handler.errorResponse'
+            $ref: '#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_workout_handler.errorResponse'
+            $ref: '#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_workout_handler.errorResponse'
+            $ref: '#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse'
       security:
       - BearerAuth: []
       summary: Delete training
+      tags:
+      - trainings
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Training ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Replacement training
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/handler.trainingRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.workoutResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Replace an owned training
       tags:
       - trainings
   /users:
@@ -672,11 +937,11 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_user_handler.errorResponse'
+            $ref: '#/definitions/github_com_VibeTeam_fitness-tracker-backend_user_handler.errorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_user_handler.errorResponse'
+            $ref: '#/definitions/github_com_VibeTeam_fitness-tracker-backend_user_handler.errorResponse'
       summary: Register new user
       tags:
       - users
@@ -693,11 +958,11 @@ paths:
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_user_handler.errorResponse'
+            $ref: '#/definitions/github_com_VibeTeam_fitness-tracker-backend_user_handler.errorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/fitness-tracker-backend_user_handler.errorResponse'
+            $ref: '#/definitions/github_com_VibeTeam_fitness-tracker-backend_user_handler.errorResponse'
       security:
       - BearerAuth: []
       summary: Get current user

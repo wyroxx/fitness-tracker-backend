@@ -96,7 +96,7 @@ func setSummary(sets []models.WorkoutSet) string {
 	for _, set := range sets {
 		var fields []string
 		if set.Weight != nil {
-			fields = append(fields, "weight="+strconv.Itoa(*set.Weight)+"kg")
+			fields = append(fields, "weight="+strconv.FormatFloat(*set.Weight, 'f', -1, 64)+"kg")
 		}
 		if set.Reps != nil {
 			fields = append(fields, "reps="+strconv.Itoa(*set.Reps))

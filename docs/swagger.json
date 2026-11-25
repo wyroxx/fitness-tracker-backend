@@ -1,7 +1,7 @@
 {
     "swagger": "2.0",
     "info": {
-        "description": "API matching the current FitnessTracker Swift app. GET /trainings returns [Workout]; POST accepts CreateWorkoutRequest with sessions: [Workout]. Weight and reps are optional integers.",
+        "description": "API matching the current FitnessTracker Swift app. GET /trainings returns [Workout]; POST accepts CreateWorkoutRequest with sessions: [Workout]. Weight is optional fractional kilograms; reps are optional integers.",
         "title": "Fitness Tracker API",
         "contact": {},
         "version": "3.0"
@@ -41,13 +41,13 @@
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_user_handler.errorResponse"
+                            "$ref": "#/definitions/github_com_VibeTeam_fitness-tracker-backend_user_handler.errorResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_user_handler.errorResponse"
+                            "$ref": "#/definitions/github_com_VibeTeam_fitness-tracker-backend_user_handler.errorResponse"
                         }
                     }
                 }
@@ -108,13 +108,13 @@
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_user_handler.errorResponse"
+                            "$ref": "#/definitions/github_com_VibeTeam_fitness-tracker-backend_user_handler.errorResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_user_handler.errorResponse"
+                            "$ref": "#/definitions/github_com_VibeTeam_fitness-tracker-backend_user_handler.errorResponse"
                         }
                     }
                 }
@@ -195,13 +195,85 @@
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_workout_handler.errorResponse"
+                            "$ref": "#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_workout_handler.errorResponse"
+                            "$ref": "#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/profile/coach/insight": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns ready, pending (poll after retry_after_seconds), insufficient_data or unavailable. Cache depends on user, revision, local date, timezone, locale and algorithm version.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "profile"
+                ],
+                "summary": "Asynchronous AI coach insight",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "IANA timezone",
+                        "name": "timezone",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "example": "en",
+                        "description": "Language tag",
+                        "name": "locale",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/profile.Insight"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorEnvelope"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorEnvelope"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorEnvelope"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorEnvelope"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorEnvelope"
                         }
                     }
                 }
@@ -214,7 +286,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Each request is independent. Send {} for an overview or a question up to 2000 characters. Context contains only the authenticated user's seven-day summary. No messages are stored.",
+                "description": "Returns the answer synchronously using the current user's six-week statistics. Each question is independent; prompts and answers are not stored. Trimmed questions must contain 1–2000 characters. For older clients, omitted question requests an overview, omitted timezone defaults to UTC and omitted locale to en. Requests, including retries, consume the generation quota. Provider failures/timeouts return a retryable 503.",
                 "consumes": [
                     "application/json"
                 ],
@@ -224,10 +296,10 @@
                 "tags": [
                     "profile"
                 ],
-                "summary": "Ask the AI coach without a conversation",
+                "summary": "Ask the AI coach without storing a conversation",
                 "parameters": [
                     {
-                        "description": "Optional question",
+                        "description": "Question, timezone and locale",
                         "name": "payload",
                         "in": "body",
                         "required": true,
@@ -243,40 +315,34 @@
                             "$ref": "#/definitions/handler.coachResponse"
                         }
                     },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_workout_handler.errorResponse"
-                        }
-                    },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_workout_handler.errorResponse"
+                            "$ref": "#/definitions/middleware.ErrorEnvelope"
                         }
                     },
-                    "413": {
-                        "description": "Request Entity Too Large",
+                    "422": {
+                        "description": "Unprocessable Entity",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_workout_handler.errorResponse"
+                            "$ref": "#/definitions/middleware.ErrorEnvelope"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorEnvelope"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_workout_handler.errorResponse"
-                        }
-                    },
-                    "502": {
-                        "description": "Bad Gateway",
-                        "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_workout_handler.errorResponse"
+                            "$ref": "#/definitions/middleware.ErrorEnvelope"
                         }
                     },
                     "503": {
                         "description": "Service Unavailable",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_workout_handler.errorResponse"
+                            "$ref": "#/definitions/middleware.ErrorEnvelope"
                         }
                     }
                 }
@@ -289,31 +355,53 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "UTC rolling interval [from,to). Sets require positive reps; volume is sum(weight*reps) in kg. Muscle balance is each primary group's share of counted sets, not a target score.",
+                "description": "Today plus six preceding local calendar days, through as_of. Includes all catalog muscle groups and eligible strength exercises from six calendar weeks.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "profile"
                 ],
-                "summary": "Profile overview for the last seven days",
+                "summary": "Profile overview in the user's timezone",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "example": "Europe/Moscow",
+                        "description": "IANA timezone",
+                        "name": "timezone",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/handler.overviewResponse"
+                            "$ref": "#/definitions/profile.Overview"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_workout_handler.errorResponse"
+                            "$ref": "#/definitions/middleware.ErrorEnvelope"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorEnvelope"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_workout_handler.errorResponse"
+                            "$ref": "#/definitions/middleware.ErrorEnvelope"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorEnvelope"
                         }
                     }
                 }
@@ -343,13 +431,13 @@
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_workout_handler.errorResponse"
+                            "$ref": "#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_workout_handler.errorResponse"
+                            "$ref": "#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse"
                         }
                     }
                 }
@@ -362,57 +450,65 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Dates are UTC YYYY-MM-DD, inclusive calendar dates; default last 90 days, maximum 366 days. Epley for 2-10 reps; 1 rep uses actual weight. Best set per training. Change compares first and last points; null with fewer than two points. Exercises lists those with eligible sets in this period. Without an ID, selects the lowest available ID.",
+                "description": "Six Monday-based points; missing values are null. Epley for 2–10 reps; actual weight for one rep. Explicit exercise eligibility required. Ties prefer later training then lower set ID. Change uses unrounded weekly maxima.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "profile"
                 ],
-                "summary": "Estimated strength progress",
+                "summary": "Six calendar weeks of estimated 1RM",
                 "parameters": [
                     {
+                        "type": "string",
+                        "description": "IANA timezone",
+                        "name": "timezone",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
                         "type": "integer",
-                        "description": "Exercise ID",
-                        "name": "workout_type_id",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "First date (YYYY-MM-DD)",
-                        "name": "from",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "Last date (YYYY-MM-DD)",
-                        "name": "to",
-                        "in": "query"
+                        "description": "Catalog exercise ID",
+                        "name": "exercise_id",
+                        "in": "query",
+                        "required": true
                     }
                 ],
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/handler.progressResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_workout_handler.errorResponse"
+                            "$ref": "#/definitions/profile.Progress"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_workout_handler.errorResponse"
+                            "$ref": "#/definitions/middleware.ErrorEnvelope"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorEnvelope"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorEnvelope"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_workout_handler.errorResponse"
+                            "$ref": "#/definitions/middleware.ErrorEnvelope"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorEnvelope"
                         }
                     }
                 }
@@ -442,7 +538,7 @@
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_workout_handler.errorResponse"
+                            "$ref": "#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse"
                         }
                     }
                 }
@@ -476,19 +572,19 @@
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_workout_handler.errorResponse"
+                            "$ref": "#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_workout_handler.errorResponse"
+                            "$ref": "#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_workout_handler.errorResponse"
+                            "$ref": "#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse"
                         }
                     }
                 }
@@ -531,25 +627,74 @@
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_workout_handler.errorResponse"
+                            "$ref": "#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_workout_handler.errorResponse"
+                            "$ref": "#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_workout_handler.errorResponse"
+                            "$ref": "#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse"
                         }
                     }
                 }
             }
         },
         "/trainings/{id}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "trainings"
+                ],
+                "summary": "Replace an owned training",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Training ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Replacement training",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handler.trainingRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.workoutResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse"
+                        }
+                    }
+                }
+            },
             "delete": {
                 "security": [
                     {
@@ -579,19 +724,19 @@
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_workout_handler.errorResponse"
+                            "$ref": "#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_workout_handler.errorResponse"
+                            "$ref": "#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_workout_handler.errorResponse"
+                            "$ref": "#/definitions/github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse"
                         }
                     }
                 }
@@ -631,13 +776,13 @@
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_user_handler.errorResponse"
+                            "$ref": "#/definitions/github_com_VibeTeam_fitness-tracker-backend_user_handler.errorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_user_handler.errorResponse"
+                            "$ref": "#/definitions/github_com_VibeTeam_fitness-tracker-backend_user_handler.errorResponse"
                         }
                     }
                 }
@@ -668,13 +813,13 @@
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_user_handler.errorResponse"
+                            "$ref": "#/definitions/github_com_VibeTeam_fitness-tracker-backend_user_handler.errorResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/fitness-tracker-backend_user_handler.errorResponse"
+                            "$ref": "#/definitions/github_com_VibeTeam_fitness-tracker-backend_user_handler.errorResponse"
                         }
                     }
                 }
@@ -682,7 +827,7 @@
         }
     },
     "definitions": {
-        "fitness-tracker-backend_user_handler.errorResponse": {
+        "github_com_VibeTeam_fitness-tracker-backend_user_handler.errorResponse": {
             "type": "object",
             "properties": {
                 "error": {
@@ -690,7 +835,7 @@
                 }
             }
         },
-        "fitness-tracker-backend_workout_handler.errorResponse": {
+        "github_com_VibeTeam_fitness-tracker-backend_workout_handler.errorResponse": {
             "type": "object",
             "properties": {
                 "error": {
@@ -701,9 +846,17 @@
         "handler.coachRequest": {
             "type": "object",
             "properties": {
+                "locale": {
+                    "type": "string",
+                    "example": "ru"
+                },
                 "question": {
                     "type": "string",
                     "maxLength": 2000
+                },
+                "timezone": {
+                    "type": "string",
+                    "example": "Europe/Moscow"
                 }
             }
         },
@@ -711,6 +864,9 @@
             "type": "object",
             "properties": {
                 "answer": {
+                    "type": "string"
+                },
+                "data_revision": {
                     "type": "string"
                 }
             }
@@ -763,49 +919,6 @@
                 }
             }
         },
-        "handler.muscleBalance": {
-            "type": "object",
-            "properties": {
-                "muscle_group_id": {
-                    "type": "integer"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "sets": {
-                    "type": "integer"
-                },
-                "share_percent": {
-                    "type": "number"
-                }
-            }
-        },
-        "handler.overviewResponse": {
-            "type": "object",
-            "properties": {
-                "from": {
-                    "type": "string"
-                },
-                "muscle_balance": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/handler.muscleBalance"
-                    }
-                },
-                "sets": {
-                    "type": "integer"
-                },
-                "to": {
-                    "type": "string"
-                },
-                "volume_kg": {
-                    "type": "number"
-                },
-                "workouts": {
-                    "type": "integer"
-                }
-            }
-        },
         "handler.profileStatsResponse": {
             "type": "object",
             "properties": {
@@ -822,60 +935,6 @@
                     "type": "integer"
                 },
                 "trainings_this_week": {
-                    "type": "integer"
-                }
-            }
-        },
-        "handler.progressExercise": {
-            "type": "object",
-            "properties": {
-                "id": {
-                    "type": "integer"
-                },
-                "name": {
-                    "type": "string"
-                }
-            }
-        },
-        "handler.progressPoint": {
-            "type": "object",
-            "properties": {
-                "date": {
-                    "type": "string"
-                },
-                "estimated_1rm_kg": {
-                    "type": "number"
-                },
-                "training_id": {
-                    "type": "integer"
-                }
-            }
-        },
-        "handler.progressResponse": {
-            "type": "object",
-            "properties": {
-                "change_percent": {
-                    "type": "number"
-                },
-                "exercises": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/handler.progressExercise"
-                    }
-                },
-                "from": {
-                    "type": "string"
-                },
-                "points": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/handler.progressPoint"
-                    }
-                },
-                "to": {
-                    "type": "string"
-                },
-                "workout_type_id": {
                     "type": "integer"
                 }
             }
@@ -1016,8 +1075,15 @@
         "handler.workoutSetRequest": {
             "type": "object",
             "properties": {
+                "is_completed": {
+                    "type": "boolean"
+                },
+                "is_warmup": {
+                    "type": "boolean"
+                },
                 "reps": {
                     "type": "integer",
+                    "maximum": 100,
                     "minimum": 0,
                     "example": 10
                 },
@@ -1028,7 +1094,8 @@
                 },
                 "weight": {
                     "description": "External load in kilograms; omit for bodyweight exercises.",
-                    "type": "integer",
+                    "type": "number",
+                    "maximum": 500,
                     "minimum": 0,
                     "example": 50
                 }
@@ -1037,6 +1104,12 @@
         "handler.workoutSetResponse": {
             "type": "object",
             "properties": {
+                "is_completed": {
+                    "type": "boolean"
+                },
+                "is_warmup": {
+                    "type": "boolean"
+                },
                 "reps": {
                     "type": "integer"
                 },
@@ -1044,7 +1117,32 @@
                     "type": "integer"
                 },
                 "weight": {
-                    "type": "integer"
+                    "type": "number"
+                }
+            }
+        },
+        "middleware.APIErrorDetail": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "request_id": {
+                    "type": "string"
+                },
+                "retryable": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "middleware.ErrorEnvelope": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "$ref": "#/definitions/middleware.APIErrorDetail"
                 }
             }
         },
@@ -1076,6 +1174,301 @@
                 },
                 "passwordHash": {
                     "type": "string"
+                }
+            }
+        },
+        "profile.Change": {
+            "type": "object",
+            "properties": {
+                "from_week_start": {
+                    "type": "string"
+                },
+                "percent": {
+                    "type": "number"
+                },
+                "to_week_start": {
+                    "type": "string"
+                }
+            }
+        },
+        "profile.Distribution": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/profile.MuscleItem"
+                    }
+                },
+                "total_sets": {
+                    "type": "integer"
+                },
+                "unmapped_sets": {
+                    "type": "integer"
+                }
+            }
+        },
+        "profile.Error": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "retryable": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "profile.Evidence": {
+            "type": "object",
+            "properties": {
+                "metric": {
+                    "type": "string"
+                },
+                "muscle_group_id": {
+                    "type": "integer"
+                },
+                "period_end": {
+                    "type": "string"
+                },
+                "period_start": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "integer"
+                }
+            }
+        },
+        "profile.Exercise": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "profile.Insight": {
+            "type": "object",
+            "properties": {
+                "data_revision": {
+                    "type": "string"
+                },
+                "error": {
+                    "$ref": "#/definitions/profile.Error"
+                },
+                "evidence": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/profile.Evidence"
+                    }
+                },
+                "generated_at": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "insight_id": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "is_stale": {
+                    "type": "boolean"
+                },
+                "retry_after_seconds": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "pending",
+                        "ready",
+                        "insufficient_data",
+                        "unavailable"
+                    ]
+                },
+                "text": {
+                    "type": "string",
+                    "x-nullable": true
+                }
+            }
+        },
+        "profile.MuscleItem": {
+            "type": "object",
+            "properties": {
+                "muscle_group_id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "relative_load": {
+                    "type": "number"
+                },
+                "sets_count": {
+                    "type": "integer"
+                },
+                "share_percent": {
+                    "type": "number"
+                }
+            }
+        },
+        "profile.Overview": {
+            "type": "object",
+            "properties": {
+                "as_of": {
+                    "type": "string"
+                },
+                "data_revision": {
+                    "type": "string"
+                },
+                "default_strength_exercise_id": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "muscle_distribution": {
+                    "$ref": "#/definitions/profile.Distribution"
+                },
+                "period": {
+                    "$ref": "#/definitions/profile.Period"
+                },
+                "strength_exercises": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/profile.StrengthExercise"
+                    }
+                },
+                "summary": {
+                    "$ref": "#/definitions/profile.Summary"
+                },
+                "timezone": {
+                    "type": "string"
+                }
+            }
+        },
+        "profile.Period": {
+            "type": "object",
+            "properties": {
+                "end_date": {
+                    "type": "string"
+                },
+                "start_date": {
+                    "type": "string"
+                }
+            }
+        },
+        "profile.Point": {
+            "type": "object",
+            "properties": {
+                "estimated_1rm_kg": {
+                    "type": "number",
+                    "x-nullable": true
+                },
+                "is_partial": {
+                    "type": "boolean"
+                },
+                "performed_at": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "source_set_id": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "source_workout_id": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "week_end": {
+                    "type": "string"
+                },
+                "week_start": {
+                    "type": "string"
+                }
+            }
+        },
+        "profile.Progress": {
+            "type": "object",
+            "properties": {
+                "as_of": {
+                    "type": "string"
+                },
+                "change": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/profile.Change"
+                        }
+                    ],
+                    "x-nullable": true
+                },
+                "data_revision": {
+                    "type": "string"
+                },
+                "exercise": {
+                    "$ref": "#/definitions/profile.Exercise"
+                },
+                "formula_version": {
+                    "type": "string"
+                },
+                "metric": {
+                    "type": "string"
+                },
+                "points": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/profile.Point"
+                    }
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "ready",
+                        "insufficient_data",
+                        "no_data",
+                        "unsupported"
+                    ]
+                },
+                "timezone": {
+                    "type": "string"
+                },
+                "unit": {
+                    "type": "string"
+                }
+            }
+        },
+        "profile.StrengthExercise": {
+            "type": "object",
+            "properties": {
+                "exercise_id": {
+                    "type": "integer"
+                },
+                "last_performed_at": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "profile.Summary": {
+            "type": "object",
+            "properties": {
+                "sets_count": {
+                    "type": "integer"
+                },
+                "volume_kg": {
+                    "type": "number"
+                },
+                "volume_sets_count": {
+                    "type": "integer"
+                },
+                "workouts_count": {
+                    "type": "integer"
                 }
             }
         }

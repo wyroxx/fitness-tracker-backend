@@ -49,7 +49,7 @@ func TestStrengthTrainingContract(t *testing.T) {
 	require.NoError(t, db.Preload("Sessions.Sets").First(&training).Error)
 	require.Len(t, training.Sessions, 2)
 	require.Len(t, training.Sessions[0].Sets, 4)
-	require.Equal(t, 52, *training.Sessions[0].Sets[0].Weight)
+	require.Equal(t, 52.0, *training.Sessions[0].Sets[0].Weight)
 
 	// The unpaginated Swift repository must see all history, scoped to its user.
 	for i := 0; i < 25; i++ {
@@ -76,8 +76,10 @@ func TestRejectInvalidSwiftPayloads(t *testing.T) {
 		{"duration", `{"set_number":1,"duration_seconds":30}`, "unknown field"},
 		{"distance", `{"set_number":1,"distance_meters":100}`, "unknown field"},
 		{"notes", `{"set_number":1,"notes":"unused"}`, "unknown field"},
-		{"fractional weight", `{"set_number":1,"weight":52.5}`, "cannot unmarshal"},
 		{"fractional reps", `{"set_number":1,"reps":1.5}`, "cannot unmarshal"},
+		{"overflow weight", `{"weight":1e308,"reps":10}`, "lte"},
+		{"weight above limit", `{"weight":500.1}`, "lte"},
+		{"reps above limit", `{"reps":101}`, "lte"},
 		{"negative weight", `{"set_number":1,"weight":-1}`, "gte"},
 		{"negative reps", `{"set_number":1,"reps":-1}`, "gte"},
 		{"negative set number", `{"set_number":-1}`, "gte"},
