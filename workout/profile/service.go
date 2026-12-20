@@ -17,7 +17,7 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-const AlgorithmVersion = "coach_v2"
+const AlgorithmVersion = "coach_v4"
 
 type Coach interface {
 	Coach(context.Context, string, string) (string, error)
@@ -89,6 +89,27 @@ type Insight struct {
 
 func retry(seconds int) *int { return &seconds }
 
+type coachPeriod struct {
+	Period
+	Summary
+	DirectSets   map[string]int `json:"direct_sets_by_muscle"`
+	UnmappedSets int            `json:"unmapped_sets,omitempty"`
+}
+
+func summarizePeriod(o Overview) coachPeriod {
+	sets := make(map[string]int, len(o.MuscleDistribution.Items))
+	for _, group := range o.MuscleDistribution.Items {
+		sets[group.Name] += group.SetsCount
+	}
+	return coachPeriod{Period: o.Period, Summary: o.Summary, DirectSets: sets, UnmappedSets: o.MuscleDistribution.UnmappedSets}
+}
+
+type coachProgress struct {
+	Exercise string             `json:"exercise"`
+	ByWeek   map[string]float64 `json:"estimated_1rm_kg_by_week_start"`
+	Change   *Change            `json:"change,omitempty"`
+}
+
 // Only computed statistics are included in the context sent to the provider.
 // IDs, training titles, names and email of the user are never part of this payload.
 func (s *Snapshot) coachContext(locale string) (string, []Evidence, error) {
@@ -98,21 +119,27 @@ func (s *Snapshot) coachContext(locale string) (string, []Evidence, error) {
 	for _, g := range weekly.MuscleDistribution.Items {
 		evidence = append(evidence, Evidence{"direct_sets", g.MuscleGroupID, g.SetsCount, weekly.Period.StartDate, weekly.Period.EndDate})
 	}
-	progress := []Progress{}
+	progress := make([]coachProgress, 0, len(weekly.StrengthExercises))
 	for _, e := range weekly.StrengthExercises {
-		p, _ := s.Progress(e.ExerciseID)
-		for i := range p.Points {
-			p.Points[i].SourceWorkoutID = nil
-			p.Points[i].SourceSetID = nil
+		p, err := s.Progress(e.ExerciseID)
+		if err != nil {
+			return "", nil, err
 		}
-		progress = append(progress, p)
+		byWeek := make(map[string]float64)
+		for _, point := range p.Points {
+			if point.Estimated1RMKg != nil {
+				byWeek[point.WeekStart] = *point.Estimated1RMKg
+			}
+		}
+		progress = append(progress, coachProgress{Exercise: e.Name, ByWeek: byWeek, Change: p.Change})
 	}
 	b, err := json.Marshal(struct {
-		Locale   string     `json:"locale"`
-		Weekly   Overview   `json:"last_seven_days"`
-		SixWeek  Overview   `json:"six_weeks"`
-		Progress []Progress `json:"strength_progress"`
-	}{locale, weekly, six, progress})
+		Locale   string          `json:"locale"`
+		Timezone string          `json:"timezone"`
+		Weekly   coachPeriod     `json:"last_seven_days"`
+		SixWeek  coachPeriod     `json:"six_weeks"`
+		Progress []coachProgress `json:"strength_progress,omitempty"`
+	}{locale, weekly.Timezone, summarizePeriod(weekly), summarizePeriod(six), progress})
 	if err != nil {
 		return "", nil, problem(500, "INVALID_STATISTICS", "Training data cannot be represented as valid statistics", false)
 	}
@@ -265,7 +292,8 @@ func (s *Service) ProcessOne(ctx context.Context) (bool, error) {
 	if s.Coach == nil {
 		generationErr = errors.New("not configured")
 	} else {
-		answer, generationErr = s.Coach.Coach(callCtx, job.ContextJSON, "Give a brief training insight in locale "+job.Locale+" with one practical next step. Use the server-computed numbers only.")
+		// An empty question selects the opening profile summary.
+		answer, generationErr = s.Coach.Coach(callCtx, job.ContextJSON, "")
 	}
 	cancel()
 	if ctx.Err() != nil {

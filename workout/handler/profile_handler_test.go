@@ -158,7 +158,13 @@ func TestCoachSynchronousQuestionsAreIndependent(t *testing.T) {
 	var stats map[string]any
 	require.NoError(t, json.Unmarshal([]byte(f.coach.history), &stats))
 	require.Equal(t, "ru", stats["locale"])
-	require.Equal(t, "Europe/Moscow", stats["last_seven_days"].(map[string]any)["timezone"])
+	require.Equal(t, "Europe/Moscow", stats["timezone"])
+	weekly := stats["last_seven_days"].(map[string]any)
+	require.EqualValues(t, 600, weekly["volume_kg"])
+	require.EqualValues(t, 1, weekly["direct_sets_by_muscle"].(map[string]any)["Chest"])
+	require.NotContains(t, weekly, "strength_exercises")
+	require.NotContains(t, f.coach.history, "source_workout_id")
+	require.NotContains(t, f.coach.history, "data_revision")
 	require.NotContains(t, f.coach.history, "999")
 	require.NotContains(t, f.coach.history, "Private workout title")
 	require.NotContains(t, f.coach.history, "user_id")
@@ -191,7 +197,7 @@ func TestCoachSynchronousQuestionsAreIndependent(t *testing.T) {
 	require.Empty(t, f.coach.question)
 	require.NoError(t, json.Unmarshal([]byte(f.coach.history), &stats))
 	require.Equal(t, "en", stats["locale"])
-	require.Equal(t, "UTC", stats["last_seven_days"].(map[string]any)["timezone"])
+	require.Equal(t, "UTC", stats["timezone"])
 }
 func TestCoachQuestionValidation(t *testing.T) {
 	f := newProfileFixture(t)

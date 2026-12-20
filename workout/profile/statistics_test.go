@@ -1,6 +1,7 @@
 package profile
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -105,4 +106,27 @@ func TestDefaultExerciseLatestThenLowestID(t *testing.T) {
 	require.Equal(t, uint(1), *s.Overview().DefaultStrengthExerciseID)
 	s.Trainings[0].StartedAt = s.Trainings[0].StartedAt.Add(time.Minute)
 	require.Equal(t, uint(3), *s.Overview().DefaultStrengthExerciseID)
+}
+
+func TestCoachContextPreservesProgressAcrossMissingWeeks(t *testing.T) {
+	s := fixtureSnapshot("2026-11-23T17:00:00Z", "UTC")
+	s.Trainings = []*models.Training{
+		training(1, "2026-10-19T12:00:00Z", 1, models.WorkoutSet{Weight: p(80.0), Reps: p(1)}),
+		training(2, "2026-11-23T12:00:00Z", 1, models.WorkoutSet{Weight: p(90.0), Reps: p(1)}),
+	}
+	raw, evidence, err := s.coachContext("en")
+	require.NoError(t, err)
+	var context struct {
+		Weekly   coachPeriod     `json:"last_seven_days"`
+		SixWeeks coachPeriod     `json:"six_weeks"`
+		Progress []coachProgress `json:"strength_progress"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(raw), &context))
+	require.Equal(t, 1, context.Weekly.DirectSets["Chest"])
+	require.Equal(t, 2, context.SixWeeks.DirectSets["Chest"])
+	require.Equal(t, 1, evidence[0].Value)
+	require.Len(t, context.Progress, 1)
+	require.Equal(t, "Bench", context.Progress[0].Exercise)
+	require.Equal(t, map[string]float64{"2026-10-19": 80, "2026-11-23": 90}, context.Progress[0].ByWeek)
+	require.Equal(t, &Change{12.5, "2026-10-19", "2026-11-23"}, context.Progress[0].Change)
 }
