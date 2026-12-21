@@ -9,6 +9,13 @@ services:
       POSTGRES_DB: fitness_tracker
     volumes:
       - db-data:/var/lib/postgresql/data
+      - ./docker/init:/docker-entrypoint-initdb.d:ro
+      - ./migrations:/migrations:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "fitness_tracker"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
     ports:
       - "5432:5432"
 
@@ -21,7 +28,8 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     environment:
       # Web server port inside container
       PORT: 8080
