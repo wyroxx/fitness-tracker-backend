@@ -1,52 +1,58 @@
-## How to run
-### With docker compose
-Copy `.env.example` to `.env` and fill in `ACCESS_SECRET` and `REFRESH_SECRET`.
-Generate each secret separately with `openssl rand -hex 32`.
+# Fitness Tracker Backend
 
-```bash
-docker compose up
+A Go REST API for logging workouts, tracking strength progress and getting
+training suggestions. It uses Gin, GORM and PostgreSQL. Groq powers the optional
+AI Coach and workout suggestions.
+
+## Quick start
+
+Install Docker with Compose and OpenSSL. From the repository root, run
+
+```sh
+./start.sh
 ```
-### Locally
-- Set up PostgreSQL locally or run it from docker compose, and set `GROQ_API_KEY` for workout suggestions
-- Export `ACCESS_SECRET` and `REFRESH_SECRET` in the server environment (a local `.env` is not loaded automatically by Go).
-- Run main.go
 
-The server refuses to start when either JWT secret is missing, blank, or uses one of the old published defaults. Keep secrets stable across restarts. Replacing existing secrets invalidates tokens signed with those secrets.
+On the first run, the script creates a local `.env` with two random JWT secrets
+and starts PostgreSQL and the API. A new database comes with 6 muscle groups
+and 60 exercises. No database dump or Go installation is required.
 
-## API Documentation
-- Swagger available in `./docs/`
-- Or by `/swagger/index.html` endpoint
+- [Health check](http://localhost:8080/healthz)
+- [Swagger UI](http://localhost:8080/swagger/index.html)
 
+Use `http://localhost:8080` in the iOS Simulator or `http://10.0.2.2:8080` in
+the Android Emulator. Create an account in the app or via `POST /users`.
+To test protected routes in Swagger, sign in with `POST /auth/login` and enter
+`Bearer <access_token>` in **Authorize**.
 
-## Database schema
+For AI Coach and workout suggestions, set `GROQ_API_KEY` in `.env` and run
+`./start.sh` again. The script keeps your existing settings.
 
-The server does not run migrations on startup. Provision the database schema separately before starting the API.
+Stop the services with `docker compose down`. The database stays in the Docker
+volume. Existing databases skip initialization. Apply any missing SQL files
+from [migrations](migrations/) in order when upgrading an older schema.
 
-## Profile API
+## Run the API with Go
 
-All profile routes require a Bearer access token. The legacy `/profile/stats`
-and `/suggest-workout` endpoints remain available.
+With Go 1.24 or later and the `.env` created above, stop the API container
+and run the server against the same PostgreSQL database.
 
-- `GET /profile/overview`: rolling last seven days in UTC, excluding future
-  workouts. Returns `from`, `to` (exclusive), `workouts`, `sets`, `volume_kg`,
-  and `muscle_balance`. A counted set has positive reps. Volume sums positive
-  weight times reps; bodyweight sets count but add no external load. Muscle
-  balance uses the primary muscle group and returns its percentage of counted
-  sets, not a recommended target. Missing groups are reported as Unknown.
-- `GET /profile/strength-progress?workout_type_id=1&from=2026-10-01&to=2026-11-13`:
-  UTC calendar dates, inclusive input end date, capped at the current time.
-  Defaults to the last 90 days; maximum interval is 366 days. Returns available
-  `exercises` in the period, `workout_type_id`, `points`, and `change_percent`.
-  Omit the exercise ID to select the lowest available ID. Each point is the
-  best estimated 1RM in one training: actual weight for 1 rep, Epley
-  `weight * (1 + reps / 30)` for 2–10 reps. Other sets are excluded.
-  Change compares the first and last points; fewer than two points yields null.
-  Empty history returns empty arrays, with no fabricated progress.
-- `POST /profile/coach/messages`: send `{"question":"How can I improve?"}`
-  or `{}` for an automatic overview. Each request is independent; there is no
-  conversation ID or stored dialogue. The model receives the user's seven-day
-  summary. Returns `{"answer":"..."}`. Questions are limited to 2000 characters
-  and request bodies to 16 KiB. Missing LLM configuration returns 503; provider
-  failures return 502. Set `GROQ_API_KEY` to enable the coach.
+```sh
+docker compose stop api
+set -a
+. ./.env
+set +a
+go run .
+```
 
-Overview and strength progress are computed by the backend without LLM calls.
+## Project structure
+
+- `main.go` and `http_server.go` configure the API and manage the HTTP server.
+- `user/` handles registration, login and JWTs.
+- `workout/` manages exercises, muscle groups, workouts and sets.
+- `workout/profile/` calculates weekly summaries, muscle balance and estimated 1RM, and runs AI Coach jobs.
+- `llm/` sends requests to Groq.
+- `shared/` contains authentication and error middleware.
+- `docker/init/` sets up a new database and loads the exercise catalog.
+- `migrations/` contains PostgreSQL schema updates.
+- `docs/` contains the Swagger specification and [profile response examples](docs/profile-examples.json).
+- `cmd/profile-fixture/` creates a demo account with six weeks of workouts.

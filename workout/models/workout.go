@@ -15,6 +15,9 @@ type WorkoutType struct {
 	Description   string `json:"description" gorm:"type:text"`
 	MuscleGroupID uint   `json:"muscle_group_id" gorm:"not null;index"`
 
+	LoadType             string `json:"load_type" gorm:"not null;default:external"`
+	SupportsEstimated1RM bool   `json:"supports_estimated_1rm" gorm:"column:supports_estimated_1rm;not null;default:false"`
+
 	// Associations
 	MuscleGroup *MuscleGroup `json:"muscle_group,omitempty" gorm:"foreignKey:MuscleGroupID"`
 }
@@ -48,9 +51,11 @@ type WorkoutSession struct {
 
 // WorkoutSet stores strength-training performance for one set. Weight is in kilograms.
 type WorkoutSet struct {
-	ID               uint `json:"id" gorm:"primaryKey;autoIncrement"`
-	WorkoutSessionID uint `json:"workout_session_id" gorm:"not null;index"`
-	SetNumber        int  `json:"set_number" gorm:"not null"`
-	Weight           *int `json:"weight,omitempty"`
-	Reps             *int `json:"reps,omitempty"`
+	ID               uint     `json:"id" gorm:"primaryKey;autoIncrement"`
+	WorkoutSessionID uint     `json:"workout_session_id" gorm:"not null;index"`
+	SetNumber        int      `json:"set_number" gorm:"not null"`
+	Weight           *float64 `json:"weight,omitempty"`
+	Reps             *int     `json:"reps,omitempty"`
+	IsCompleted      *bool    `json:"is_completed,omitempty"`
+	IsWarmup         bool     `json:"is_warmup" gorm:"not null;default:false"`
 }

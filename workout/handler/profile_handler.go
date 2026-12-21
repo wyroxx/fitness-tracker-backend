@@ -1,311 +1,234 @@
 package handler
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
-	"math"
 	"net/http"
-	"sort"
+	"regexp"
 	"strconv"
 	"strings"
-	"time"
+	"unicode/utf8"
 
 	"github.com/VibeTeam/fitness-tracker-backend/shared/middleware"
-	"github.com/VibeTeam/fitness-tracker-backend/workout/models"
-	"github.com/VibeTeam/fitness-tracker-backend/workout/repository"
+	"github.com/VibeTeam/fitness-tracker-backend/workout/profile"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
-type ProfileCoach interface {
-	Coach(context.Context, string, string) (string, error)
-}
-type ProfileHandler struct {
-	repo  repository.TrainingRepository
-	coach ProfileCoach
-}
+type ProfileCoach = profile.Coach
+type ProfileHandler struct{ service *profile.Service }
 
-func NewProfileHandler(repo repository.TrainingRepository, coach ProfileCoach) *ProfileHandler {
-	return &ProfileHandler{repo: repo, coach: coach}
+func NewProfileHandler(service *profile.Service) *ProfileHandler {
+	return &ProfileHandler{service: service}
 }
 func (h *ProfileHandler) RegisterRoutes(r *gin.Engine, auth gin.HandlerFunc) {
-	g := r.Group("/profile", auth)
+	format := func(c *gin.Context) {
+		c.Set("structured_errors", true)
+		c.Set("request_id", profile.NewID("req-"))
+		c.Header("X-Request-ID", c.GetString("request_id"))
+		c.Next()
+	}
+	requireUser := func(c *gin.Context) {
+		if uid, ok := middleware.UserID(c); !ok || uid == 0 {
+			middleware.APIError(c, 401, "UNAUTHORIZED", "Authentication required", false)
+			return
+		}
+		c.Next()
+	}
+	g := r.Group("/profile", format, auth, requireUser)
 	g.GET("/overview", h.overview)
 	g.GET("/strength-progress", h.strengthProgress)
+	g.GET("/coach/insight", h.insight)
 	g.POST("/coach/messages", h.coachMessage)
 }
-
-type muscleBalance struct {
-	MuscleGroupID uint    `json:"muscle_group_id"`
-	Name          string  `json:"name"`
-	Sets          int     `json:"sets"`
-	SharePercent  float64 `json:"share_percent"`
-}
-type overviewResponse struct {
-	From          time.Time       `json:"from"`
-	To            time.Time       `json:"to"`
-	Workouts      int             `json:"workouts"`
-	Sets          int             `json:"sets"`
-	VolumeKg      float64         `json:"volume_kg"`
-	MuscleBalance []muscleBalance `json:"muscle_balance"`
-}
-
-// A set with no positive repetition count is not a completed strength set.
-func completedSet(s models.WorkoutSet) bool { return s.Reps != nil && *s.Reps > 0 }
-func rounded(v float64) float64             { return math.Round(v*100) / 100 }
-func summarize(trainings []*models.Training, from, to time.Time) overviewResponse {
-	result := overviewResponse{From: from, To: to, Workouts: len(trainings), MuscleBalance: []muscleBalance{}}
-	groups := map[uint]*muscleBalance{}
-	for _, t := range trainings {
-		for _, session := range t.Sessions {
-			id, name := uint(0), "Unknown"
-			if session.WorkoutType != nil {
-				id = session.WorkoutType.MuscleGroupID
-				if session.WorkoutType.MuscleGroup != nil {
-					name = session.WorkoutType.MuscleGroup.Name
-				}
-			}
-			for _, set := range session.Sets {
-				if !completedSet(set) {
-					continue
-				}
-				result.Sets++
-				if set.Weight != nil && *set.Weight > 0 {
-					result.VolumeKg += float64(*set.Weight) * float64(*set.Reps)
-				}
-				if groups[id] == nil {
-					groups[id] = &muscleBalance{MuscleGroupID: id, Name: name}
-				}
-				groups[id].Sets++
-			}
+func profileError(c *gin.Context, err error) {
+	var api *profile.Error
+	if errors.As(err, &api) {
+		if api.RetryAfter > 0 {
+			c.Header("Retry-After", strconv.Itoa(api.RetryAfter))
 		}
+		middleware.APIError(c, api.HTTPStatus, api.Code, api.Message, api.Retryable)
+		return
 	}
-	for _, group := range groups {
-		group.SharePercent = rounded(100 * float64(group.Sets) / float64(result.Sets))
-		result.MuscleBalance = append(result.MuscleBalance, *group)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		middleware.APIError(c, 404, "NOT_FOUND", "Resource not found", false)
+		return
 	}
-	sort.Slice(result.MuscleBalance, func(i, j int) bool {
-		return result.MuscleBalance[i].MuscleGroupID < result.MuscleBalance[j].MuscleGroupID
-	})
-	return result
-}
-func (h *ProfileHandler) load(c *gin.Context, from, to time.Time) ([]*models.Training, bool) {
-	uid, ok := middleware.UserID(c)
-	if !ok {
-		c.JSON(401, errorResponse{"missing user"})
-		return nil, false
-	}
-	data, err := h.repo.ListByUserBetween(c.Request.Context(), uid, from, to)
-	if err != nil {
-		c.JSON(500, errorResponse{"could not load training history"})
-		return nil, false
-	}
-	return data, true
+	middleware.APIError(c, 503, "SERVICE_UNAVAILABLE", "Service temporarily unavailable", true)
 }
 
-// @Summary Profile overview for the last seven days
-// @Description UTC rolling interval [from,to). Sets require positive reps; volume is sum(weight*reps) in kg. Muscle balance is each primary group's share of counted sets, not a target score.
+// Encode before writing headers: legacy/corrupt numeric data must never produce
+// a successful response with an empty body when JSON rejects NaN or Infinity.
+func writeProfileJSON(c *gin.Context, result any) {
+	body, err := json.Marshal(result)
+	if err != nil {
+		middleware.APIError(c, 500, "INVALID_STATISTICS", "Training data cannot be represented as valid statistics", false)
+		return
+	}
+	c.Data(http.StatusOK, "application/json; charset=utf-8", body)
+}
+
+func invalid(c *gin.Context, message string) {
+	middleware.APIError(c, 422, "INVALID_PARAMETERS", message, false)
+}
+func (h *ProfileHandler) snapshot(c *gin.Context) (*profile.Snapshot, bool) {
+	loc, err := profile.Location(c.Query("timezone"))
+	if err != nil {
+		middleware.APIError(c, 422, "INVALID_TIMEZONE", "Unknown timezone", false)
+		return nil, false
+	}
+	uid, _ := middleware.UserID(c)
+	snapshot, err := h.service.Snapshot(c.Request.Context(), uid, loc)
+	if err != nil {
+		profileError(c, err)
+		return nil, false
+	}
+	return snapshot, true
+}
+
+var localePattern = regexp.MustCompile(`^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$`)
+
+func validLocale(value string) bool { return len(value) <= 35 && localePattern.MatchString(value) }
+
+// @Summary Profile overview in the user's timezone
+// @Description Today plus six preceding local calendar days, through as_of. Includes all catalog muscle groups and eligible strength exercises from six calendar weeks.
 // @Tags profile
 // @Security BearerAuth
 // @Produce json
-// @Success 200 {object} overviewResponse
-// @Failure 401 {object} errorResponse
-// @Failure 500 {object} errorResponse
+// @Param timezone query string true "IANA timezone" example(Europe/Moscow)
+// @Success 200 {object} profile.Overview
+// @Failure 401,422,500,503 {object} middleware.ErrorEnvelope
 // @Router /profile/overview [get]
 func (h *ProfileHandler) overview(c *gin.Context) {
-	to := time.Now().UTC()
-	from := to.AddDate(0, 0, -7)
-	data, ok := h.load(c, from, to)
-	if !ok {
-		return
+	snapshot, ok := h.snapshot(c)
+	if ok {
+		writeProfileJSON(c, snapshot.Overview())
 	}
-	c.JSON(200, summarize(data, from, to))
 }
 
-type progressExercise struct {
-	ID   uint   `json:"id"`
-	Name string `json:"name"`
-}
-type progressPoint struct {
-	TrainingID     uint      `json:"training_id"`
-	Date           time.Time `json:"date"`
-	Estimated1RMKg float64   `json:"estimated_1rm_kg"`
-}
-type progressResponse struct {
-	From          time.Time          `json:"from"`
-	To            time.Time          `json:"to"`
-	WorkoutTypeID *uint              `json:"workout_type_id"`
-	Exercises     []progressExercise `json:"exercises"`
-	Points        []progressPoint    `json:"points"`
-	ChangePercent *float64           `json:"change_percent"`
-}
-
-func estimated1RM(set models.WorkoutSet) float64 {
-	if set.Weight == nil || *set.Weight <= 0 || !completedSet(set) || *set.Reps > 10 {
-		return 0
-	}
-	if *set.Reps == 1 {
-		return float64(*set.Weight)
-	}
-	return float64(*set.Weight) * (1 + float64(*set.Reps)/30)
-}
-
-// @Summary Estimated strength progress
-// @Description Dates are UTC YYYY-MM-DD, inclusive calendar dates; default last 90 days, maximum 366 days. Epley for 2-10 reps; 1 rep uses actual weight. Best set per training. Change compares first and last points; null with fewer than two points. Exercises lists those with eligible sets in this period. Without an ID, selects the lowest available ID.
+// @Summary Six calendar weeks of estimated 1RM
+// @Description Six Monday-based points; missing values are null. Epley for 2–10 reps; actual weight for one rep. Explicit exercise eligibility required. Ties prefer later training then lower set ID. Change uses unrounded weekly maxima.
 // @Tags profile
 // @Security BearerAuth
 // @Produce json
-// @Param workout_type_id query int false "Exercise ID"
-// @Param from query string false "First date (YYYY-MM-DD)"
-// @Param to query string false "Last date (YYYY-MM-DD)"
-// @Success 200 {object} progressResponse
-// @Failure 400 {object} errorResponse
-// @Failure 401 {object} errorResponse
-// @Failure 500 {object} errorResponse
+// @Param timezone query string true "IANA timezone"
+// @Param exercise_id query int true "Catalog exercise ID"
+// @Success 200 {object} profile.Progress
+// @Failure 401,404,422,500,503 {object} middleware.ErrorEnvelope
 // @Router /profile/strength-progress [get]
 func (h *ProfileHandler) strengthProgress(c *gin.Context) {
-	now := time.Now().UTC()
-	to := now
-	from := now.AddDate(0, 0, -90)
-	if raw, exists := c.GetQuery("to"); exists {
-		date, err := time.Parse("2006-01-02", raw)
-		if err != nil {
-			c.JSON(400, errorResponse{"invalid to date"})
-			return
-		}
-		to = date.AddDate(0, 0, 1)
-		if to.After(now) {
-			to = now
-		}
-		from = to.AddDate(0, 0, -90)
-	}
-	if raw, exists := c.GetQuery("from"); exists {
-		date, err := time.Parse("2006-01-02", raw)
-		if err != nil {
-			c.JSON(400, errorResponse{"invalid from date"})
-			return
-		}
-		from = date
-	}
-	if !from.Before(to) || to.Sub(from) > 366*24*time.Hour {
-		c.JSON(400, errorResponse{"date range must be positive and at most 366 days"})
+	id, err := strconv.ParseUint(c.Query("exercise_id"), 10, 32)
+	if err != nil || id == 0 {
+		invalid(c, "exercise_id must be a positive integer")
 		return
 	}
-	var selected *uint
-	if raw, exists := c.GetQuery("workout_type_id"); exists {
-		id, err := strconv.ParseUint(raw, 10, 32)
-		if err != nil || id == 0 {
-			c.JSON(400, errorResponse{"invalid workout_type_id"})
-			return
-		}
-		value := uint(id)
-		selected = &value
-	}
-	data, ok := h.load(c, from, to)
+	snapshot, ok := h.snapshot(c)
 	if !ok {
 		return
 	}
-	result := progressResponse{From: from, To: to, WorkoutTypeID: selected, Exercises: []progressExercise{}, Points: []progressPoint{}}
-	exercises := map[uint]string{}
-	for _, t := range data {
-		for _, session := range t.Sessions {
-			for _, set := range session.Sets {
-				if estimated1RM(set) > 0 {
-					name := ""
-					if session.WorkoutType != nil {
-						name = session.WorkoutType.Name
-					}
-					exercises[session.WorkoutTypeID] = name
-				}
-			}
-		}
+	result, err := snapshot.Progress(uint(id))
+	if err != nil {
+		profileError(c, err)
+		return
 	}
-	for id, name := range exercises {
-		result.Exercises = append(result.Exercises, progressExercise{id, name})
-	}
-	sort.Slice(result.Exercises, func(i, j int) bool { return result.Exercises[i].ID < result.Exercises[j].ID })
-	if selected == nil && len(result.Exercises) > 0 {
-		id := result.Exercises[0].ID
-		selected = &id
-		result.WorkoutTypeID = selected
-	}
-	if selected != nil {
-		for _, t := range data {
-			best := float64(0)
-			for _, session := range t.Sessions {
-				if session.WorkoutTypeID == *selected {
-					for _, set := range session.Sets {
-						best = math.Max(best, estimated1RM(set))
-					}
-				}
-			}
-			if best > 0 {
-				result.Points = append(result.Points, progressPoint{t.ID, t.StartedAt, rounded(best)})
-			}
-		}
-	}
-	if len(result.Points) > 1 {
-		first := result.Points[0].Estimated1RMKg
-		last := result.Points[len(result.Points)-1].Estimated1RMKg
-		change := rounded((last/first - 1) * 100)
-		result.ChangePercent = &change
-	}
-	c.JSON(200, result)
+	writeProfileJSON(c, result)
 }
 
+// @Summary Asynchronous AI coach insight
+// @Description Returns ready, pending (poll after retry_after_seconds), insufficient_data or unavailable. Cache depends on user, revision, local date, timezone, locale and algorithm version.
+// @Tags profile
+// @Security BearerAuth
+// @Produce json
+// @Param timezone query string true "IANA timezone"
+// @Param locale query string true "Language tag" example(en)
+// @Success 200 {object} profile.Insight
+// @Failure 401,422,429,500,503 {object} middleware.ErrorEnvelope
+// @Router /profile/coach/insight [get]
+func (h *ProfileHandler) insight(c *gin.Context) {
+	locale := c.Query("locale")
+	if !validLocale(locale) {
+		invalid(c, "locale must be a language tag")
+		return
+	}
+	snapshot, ok := h.snapshot(c)
+	if !ok {
+		return
+	}
+	uid, _ := middleware.UserID(c)
+	r, err := h.service.Insight(c.Request.Context(), uid, snapshot, locale)
+	if err != nil {
+		profileError(c, err)
+		return
+	}
+	c.JSON(200, r)
+}
+
+// Optional fields retain support for the original {"question":"..."} and {} payloads.
 type coachRequest struct {
-	Question string `json:"question" binding:"max=2000"`
+	Question *string `json:"question" maxLength:"2000"`
+	Timezone *string `json:"timezone" example:"Europe/Moscow"`
+	Locale   *string `json:"locale" example:"ru"`
 }
 type coachResponse struct {
-	Answer string `json:"answer"`
+	Answer       string `json:"answer"`
+	DataRevision string `json:"data_revision"`
 }
 
-// @Summary Ask the AI coach without a conversation
-// @Description Each request is independent. Send {} for an overview or a question up to 2000 characters. Context contains only the authenticated user's seven-day summary. No messages are stored.
+// @Summary Ask the AI coach without storing a conversation
+// @Description Returns the answer synchronously using the current user's six-week statistics. Each question is independent; prompts and answers are not stored. Trimmed questions must contain 1–2000 characters. For older clients, omitted question requests an overview, omitted timezone defaults to UTC and omitted locale to en. Requests, including retries, consume the generation quota. Provider failures/timeouts return a retryable 503.
 // @Tags profile
 // @Security BearerAuth
 // @Accept json
 // @Produce json
-// @Param payload body coachRequest true "Optional question"
+// @Param payload body coachRequest true "Question, timezone and locale"
 // @Success 200 {object} coachResponse
-// @Failure 400 {object} errorResponse
-// @Failure 401 {object} errorResponse
-// @Failure 413 {object} errorResponse
-// @Failure 500 {object} errorResponse
-// @Failure 502 {object} errorResponse
-// @Failure 503 {object} errorResponse
+// @Failure 401,422,429,500,503 {object} middleware.ErrorEnvelope
 // @Router /profile/coach/messages [post]
 func (h *ProfileHandler) coachMessage(c *gin.Context) {
-	if _, ok := middleware.UserID(c); !ok {
-		c.JSON(401, errorResponse{"missing user"})
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 16*1024)
+	var input coachRequest
+	if err := bindWorkoutJSON(c, &input); err != nil {
+		invalid(c, "Expected a JSON question of at most 2000 characters")
 		return
 	}
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 16*1024)
-	var req coachRequest
-	if err := bindWorkoutJSON(c, &req); err != nil {
-		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) {
-			c.JSON(413, errorResponse{"request body is too large"})
+	question := ""
+	if input.Question != nil {
+		question = strings.TrimSpace(*input.Question)
+		if !utf8.ValidString(question) || utf8.RuneCountInString(question) < 1 || utf8.RuneCountInString(question) > 2000 {
+			invalid(c, "question must contain 1–2000 characters after trimming")
 			return
 		}
-		c.JSON(400, errorResponse{"expected an object with an optional question of at most 2000 characters"})
-		return
 	}
-	to := time.Now().UTC()
-	from := to.AddDate(0, 0, -7)
-	data, ok := h.load(c, from, to)
-	if !ok {
-		return
+	timezone, locale := "UTC", "en"
+	if input.Timezone != nil {
+		timezone = *input.Timezone
 	}
-	if h.coach == nil {
-		c.JSON(503, errorResponse{"AI coach is not configured"})
-		return
+	if input.Locale != nil {
+		locale = *input.Locale
 	}
-	contextJSON, _ := json.Marshal(summarize(data, from, to))
-	answer, err := h.coach.Coach(c.Request.Context(), string(contextJSON), strings.TrimSpace(req.Question))
+	loc, err := profile.Location(timezone)
 	if err != nil {
-		c.JSON(502, errorResponse{"AI coach is temporarily unavailable"})
+		middleware.APIError(c, 422, "INVALID_TIMEZONE", "Unknown timezone", false)
 		return
 	}
-	c.JSON(200, coachResponse{Answer: answer})
+	if !validLocale(locale) {
+		invalid(c, "locale must be a language tag")
+		return
+	}
+	if h.service.Coach == nil {
+		middleware.APIError(c, 503, "AI_NOT_CONFIGURED", "AI coach is unavailable", false)
+		return
+	}
+	uid, _ := middleware.UserID(c)
+	snapshot, err := h.service.Snapshot(c.Request.Context(), uid, loc)
+	if err != nil {
+		profileError(c, err)
+		return
+	}
+	answer, err := h.service.Ask(c.Request.Context(), uid, snapshot, question, locale)
+	if err != nil {
+		profileError(c, err)
+		return
+	}
+	c.JSON(200, coachResponse{Answer: answer, DataRevision: snapshot.Revision})
 }

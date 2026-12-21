@@ -98,17 +98,23 @@ func TestCompactSuggestionCountsRunes(t *testing.T) {
 }
 
 func TestCoachIndependentRequest(t *testing.T) {
-	sg := New("https://example.invalid", "test", "key")
+	sg := New("https://example.invalid", "openai/gpt-oss-120b", "key")
 	sg.httpCli = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		var request ChatRequest
 		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 			t.Fatal(err)
 		}
-		if len(request.Messages) != 3 || request.Messages[0].Role != "system" || request.MaxTokens != 500 {
+		if len(request.Messages) != 3 || request.Messages[0].Role != "system" || request.MaxTokens != 2048 || request.ReasoningEffort != "low" {
 			t.Errorf("unexpected coach request: %+v", request)
 		}
-		if request.Messages[2].Content == "" {
-			t.Error("missing default question")
+		wantMode := coachAnswer
+		if request.Messages[2].Content == "Summarize my recent training." {
+			wantMode = coachSummary
+		} else if request.Messages[2].Content != "How has my bench press changed?" {
+			t.Fatalf("unexpected user question: %q", request.Messages[2].Content)
+		}
+		if request.Messages[0].Content != coachGrounding+"\n\n"+wantMode {
+			t.Error("incorrect coach instructions for request")
 		}
 		body, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": strings.Repeat("Progress. ", 40)}}}})
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(string(body)))}, nil
@@ -117,7 +123,27 @@ func TestCoachIndependentRequest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := sg.Coach(context.Background(), `{"workouts":2}`, "How has my bench press changed?"); err != nil {
+		t.Fatal(err)
+	}
 	if len(result) <= 250 {
 		t.Fatal("coach answer was truncated to legacy suggestion limit")
+	}
+}
+
+func TestCoachOmitsReasoningEffortForDefaultLlama(t *testing.T) {
+	sg := New("https://example.invalid", "llama-3.1-8b-instant", "key")
+	sg.httpCli = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		var payload map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := payload["reasoning_effort"]; ok {
+			t.Fatal("unexpected reasoning_effort for Llama")
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"choices":[{"message":{"content":"OK"}}]}`))}, nil
+	})}
+	if _, err := sg.Coach(context.Background(), "{}", ""); err != nil {
+		t.Fatal(err)
 	}
 }

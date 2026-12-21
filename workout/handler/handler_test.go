@@ -29,7 +29,7 @@ func testRouter(t *testing.T) (*gin.Engine, *gorm.DB) {
 	require.NoError(t, err)
 
 	// migrate the minimal set of tables we touch
-	require.NoError(t, db.AutoMigrate(&models.MuscleGroup{}, &models.WorkoutType{}, &models.Training{}, &models.WorkoutSession{}, &models.WorkoutSet{}))
+	require.NoError(t, db.AutoMigrate(&models.MuscleGroup{}, &models.WorkoutType{}, &models.Training{}, &models.WorkoutSession{}, &models.WorkoutSet{}, &models.ProfileRevision{}, &models.CoachJob{}))
 
 	// repositories
 	mgRepo := gormrepository.NewMuscleGroupRepository(db)

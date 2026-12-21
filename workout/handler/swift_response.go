@@ -21,9 +21,11 @@ type workoutExerciseResponse struct {
 }
 
 type workoutSetResponse struct {
-	SetNumber int  `json:"set_number"`
-	Weight    *int `json:"weight,omitempty"`
-	Reps      *int `json:"reps,omitempty"`
+	IsCompleted *bool    `json:"is_completed,omitempty"`
+	IsWarmup    bool     `json:"is_warmup,omitempty"`
+	SetNumber   int      `json:"set_number"`
+	Weight      *float64 `json:"weight,omitempty"`
+	Reps        *int     `json:"reps,omitempty"`
 }
 
 type exerciseResponse struct {
@@ -45,7 +47,7 @@ func workoutFromTraining(training *models.Training) workoutResponse {
 			exercise.Name = session.WorkoutType.Name
 		}
 		for j, set := range session.Sets {
-			exercise.Sets[j] = workoutSetResponse{SetNumber: set.SetNumber, Weight: set.Weight, Reps: set.Reps}
+			exercise.Sets[j] = workoutSetResponse{SetNumber: set.SetNumber, Weight: set.Weight, Reps: set.Reps, IsCompleted: set.IsCompleted, IsWarmup: set.IsWarmup}
 		}
 		result.Exercises[i] = exercise
 	}
